@@ -11,6 +11,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags 
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=costruzione /centralina /centralina
+COPY LICENSE THIRD_PARTY_NOTICES.txt /licenze/
 COPY --from=costruzione --chown=nonroot:nonroot /dati /dati
 VOLUME /dati
 ENTRYPOINT ["/centralina"]

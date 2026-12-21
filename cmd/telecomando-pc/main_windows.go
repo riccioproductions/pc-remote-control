@@ -53,7 +53,7 @@ func main() {
 		cosa = os.Args[1]
 	}
 	fn, ok := map[string]func() error{"installa": installa, "ferma": ferma, "rimuovi": rimuovi,
-		"rimuovi-vecchia": rimuoviVecchia, "avvio-rapido-no": avvioRapidoNo, "pannello": pannello, "pannello-admin": pannelloAdmin}[cosa]
+		"avvio-rapido-no": avvioRapidoNo, "pannello": pannello, "pannello-admin": pannelloAdmin}[cosa]
 	if !ok {
 		os.Exit(2)
 	}
@@ -338,19 +338,6 @@ func rimuovi() error {
 		return err
 	}
 	return os.RemoveAll(cartella)
-}
-
-// rimuoviVecchia elimina la versione 1 (attività pianificata, regola firewall e file).
-func rimuoviVecchia() error {
-	return powershell(`$ErrorActionPreference='SilentlyContinue'
-$b = Join-Path $env:ProgramData 'PCRemoteControl'
-Stop-ScheduledTask -TaskName 'PCRemoteControl'
-Unregister-ScheduledTask -TaskName 'PCRemoteControl' -Confirm:$false
-Get-Process | Where-Object { $_.Path -like "$b\venv\*" } | Stop-Process -Force
-Get-NetFirewallRule -DisplayName 'PCRemoteControl HTTPS' | Remove-NetFirewallRule
-Start-Sleep -Seconds 1
-if (Test-Path $b) { Remove-Item -Recurse -Force $b }
-if ((Test-Path $b) -or (Get-ScheduledTask -TaskName 'PCRemoteControl')) { exit 1 } else { exit 0 }`)
 }
 
 func avvioRapidoNo() error {

@@ -30,10 +30,11 @@ Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [Tasks]
 Name: "avviorapido"; Description: "Rendi affidabile l'accensione a distanza (disattiva «Avvio rapido» di Windows)"
-Name: "vecchia"; Description: "Rimuovi la vecchia versione (solo dopo aver provato la nuova)"; Flags: unchecked; Check: VecchiaPresente
 
 [Files]
 Source: "..\dist\TelecomandoPC.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\PC Remote Control"; Filename: "{app}\TelecomandoPC.exe"
@@ -45,11 +46,6 @@ Filename: "{app}\TelecomandoPC.exe"; Parameters: "pannello"; Description: "Colle
 Filename: "{app}\TelecomandoPC.exe"; Parameters: "rimuovi"; Flags: runhidden waituntilterminated; RunOnceId: "rimuovi"
 
 [Code]
-function VecchiaPresente: Boolean;
-begin
-  Result := DirExists(ExpandConstant('{commonappdata}\PCRemoteControl'));
-end;
-
 function Lancia(Cosa: String): Boolean;
 var
   Codice: Integer;
@@ -72,6 +68,4 @@ begin
     MsgBox('Il programma è stato copiato ma non si è avviato. Riavvia il PC ed esegui di nuovo questo installer.', mbError, MB_OK);
   if WizardIsTaskSelected('avviorapido') then
     Lancia('avvio-rapido-no');
-  if WizardIsTaskSelected('vecchia') and not Lancia('rimuovi-vecchia') then
-    MsgBox('La vecchia versione non è stata rimossa del tutto. Riavvia il PC ed esegui di nuovo questo installer.', mbError, MB_OK);
 end;
