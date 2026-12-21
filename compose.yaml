@@ -1,0 +1,24 @@
+# Centralina di PC Remote Control. Non c'è nulla da modificare: si configura dalla pagina web
+# http://INDIRIZZO-DEL-NAS:8787
+services:
+  centralina:
+    image: ghcr.io/riccioproductions/pc-remote-control:latest
+    container_name: pc-remote-control
+    network_mode: host # serve per il segnale di accensione nella rete di casa
+    restart: unless-stopped
+    volumes:
+      - dati:/dati
+    environment:
+      # Solo se hai perso il telefono: metti "si", riavvia, abbina il nuovo telefono, rimetti "no".
+      RIAPRI_CONFIGURAZIONE: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "3" }
+
+volumes:
+  dati:
+    name: pc-remote-control-dati

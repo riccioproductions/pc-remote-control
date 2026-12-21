@@ -1,0 +1,14 @@
+*.key
+*.pem
+*.crt
+*.log
+.idea/
+.vscode/
+.env
+.env.*
+*.pfx
+*.p12
+secrets/
+dist/
+centralina.json
+pc.json

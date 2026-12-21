@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Remote Control: configurazione</title><link rel="stylesheet" href="stile.css"></head>
+<body><main>
+  <h1>Configura il telecomando</h1>
+  <section id="blocco" hidden><p></p></section>
+  <section id="rete" hidden><h2>1. Tailscale</h2>
+    <p id="testoRete"></p><a id="linkRete" class="btn primario" target="_blank" rel="noopener" hidden></a></section>
+  <section id="pc" hidden><h2>2. I tuoi PC</h2>
+    <p class="tenue">Avvia l’installer sul PC Windows: la richiesta comparirà qui.</p>
+    <p id="fatti" class="ok"></p><div id="attese"></div></section>
+  <section id="telefono" hidden><h2>3. Il tuo iPhone</h2>
+    <p>Sull’iPhone installa <b>Tailscale</b> dall’App Store, accedi con lo stesso account e attivalo. Poi premi il pulsante e inquadra il QR con la fotocamera.</p>
+    <p class="tenue">Fallo per ultimo: appena il telefono è collegato, questa pagina si chiude per sicurezza. Altri PC e telefoni si aggiungono dall’app.</p>
+    <button id="invito" class="primario" type="button">Mostra il QR</button>
+    <div id="qr" hidden><img alt="QR per collegare l’iPhone"><p>Codice: <span class="codice piccolo"></span><br><span class="tenue">Vale 10 minuti, una sola volta.</span></p></div></section>
+  <p id="errore" class="errore" role="alert"></p>
+</main><script src="configura.js"></script></body></html>

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC Remote Control</title><link rel="stylesheet" href="stile.css"></head>
+<body><main>
+  <h1>PC Remote Control</h1>
+  <section><p id="stato">Un momento…</p><p id="codice" class="codice"></p><p id="dettaglio" class="tenue"></p>
+    <form id="manuale" hidden><label>Indirizzo del NAS <input id="ip" placeholder="192.168.1.20" autocomplete="off"></label>
+      <button type="submit">Prova</button></form>
+    <button id="ricomincia" type="button" hidden>Collega di nuovo</button></section>
+  <section id="telefono" hidden><h2>Collega un telefono</h2>
+    <p>Sul telefono installa <b>Tailscale</b>, accedi con lo stesso account e attivalo. Poi inquadra il QR con la fotocamera.</p>
+    <button id="invito" class="primario" type="button">Mostra il QR</button>
+    <div id="qr" hidden><img alt="QR per collegare il telefono"><p>Codice: <span class="codice piccolo"></span><br><span class="tenue">Vale 10 minuti, una sola volta.</span></p></div></section>
+  <p id="errore" class="errore" role="alert"></p>
+</main><script src="pannello.js"></script></body></html>

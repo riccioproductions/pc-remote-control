@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Telecomando">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="styles.css">
+<title>PC Remote Control</title>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Telecomando</h1>
+    <button id="apriTelefoni" class="tondo" type="button" aria-label="Telefoni autorizzati" hidden>
+      <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+    </button>
+  </header>
+  <p id="avviso" class="avviso" role="alert" hidden></p>
+
+  <section id="installa" hidden>
+    <h2>Aggiungi l’app alla schermata Home</h2>
+    <ol>
+      <li>Tocca <b>Condividi</b> (il quadrato con la freccia in su).</li>
+      <li>Scegli <b>Aggiungi alla schermata Home</b>, poi <b>Aggiungi</b>.</li>
+      <li>Apri <b>Telecomando</b> dalla schermata Home: si collega da solo.</li>
+    </ol>
+    <p>Se l’app chiede un codice, scrivi questo: <b id="codiceVisto" class="codice"></b></p>
+    <button id="usaQui" class="btn" type="button">Usa invece in questo browser</button>
+  </section>
+
+  <section id="abbina" hidden>
+    <h2>Collega questo telefono</h2>
+    <p>Scrivi il codice mostrato sotto il QR.</p>
+    <form id="formCodice">
+      <label>Codice<input id="codice" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10"></label>
+      <p id="erroreCodice" class="errore" role="alert"></p>
+      <button class="btn primario" type="submit">Collega</button>
+    </form>
+  </section>
+
+  <div id="attese"></div>
+  <div id="elenco"></div>
+</main>
+
+<template id="modelloAttesa">
+  <article class="scheda">
+    <h2></h2>
+    <p>Sul PC vedi lo stesso codice?</p>
+    <p class="codice"></p>
+    <div class="riga">
+      <button class="btn" data-scelta="rifiuta" type="button">No, rifiuta</button>
+      <button class="btn primario" data-scelta="approva" type="button">Sì, collega</button>
+    </div>
+  </article>
+</template>
+
+<template id="modelloPC">
+  <article class="scheda">
+    <div class="testa">
+      <div><h2></h2><span class="stato"></span></div>
+      <button class="tondo" data-fa="impostazioni" type="button" aria-label="Impostazioni del PC">
+        <svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>
+      </button>
+    </div>
+    <p class="messaggio" role="status" aria-live="polite"></p>
+    <div class="comandi">
+      <button data-azione="accendi" type="button">
+        <svg viewBox="0 0 24 24"><path d="M13 2 5 13h6l-1 9 8-11h-6z"/></svg><span>Accendi</span></button>
+      <button data-azione="spegni" type="button">
+        <svg viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/></svg><span>Spegni</span></button>
+      <button data-azione="riavvia" type="button">
+        <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg><span>Riavvia</span></button>
+      <button data-azione="sospendi" type="button">
+        <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><span>Sospendi</span></button>
+    </div>
+    <a class="rustdesk">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span>Apri RustDesk</span></a>
+  </article>
+</template>
+
+<dialog id="conferma">
+  <h2></h2><p></p>
+  <div class="riga">
+    <button class="btn" value="no" type="button">Annulla</button>
+    <button class="btn pericolo" value="si" type="button"></button>
+  </div>
+</dialog>
+
+<dialog id="impostazioni">
+  <h2>Impostazioni del PC</h2>
+  <label>Nome<input id="nomePC" maxlength="40" autocomplete="off"></label>
+  <label>ID o IP RustDesk<input id="rustdeskPC" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <p id="aiutoRustdesk"></p>
+  <p id="erroreImpostazioni" class="errore" role="alert"></p>
+  <div class="riga">
+    <button id="chiudiImpostazioni" class="btn" type="button">Annulla</button>
+    <button id="salvaImpostazioni" class="btn primario" type="button">Salva</button>
+  </div>
+  <button id="rimuoviPC" class="btn testo" type="button">Rimuovi questo PC</button>
+</dialog>
+
+<dialog id="telefoni">
+  <h2>Telefoni autorizzati</h2>
+  <ul id="listaTelefoni"></ul>
+  <div id="qr" hidden>
+    <img alt="QR per collegare un nuovo telefono">
+    <p>Sul nuovo telefono installa Tailscale con lo stesso account, poi inquadra il QR. Codice: <b class="codice"></b>. Vale 10 minuti, una sola volta.</p>
+  </div>
+  <p id="erroreTelefoni" class="errore" role="alert"></p>
+  <div class="riga">
+    <button id="chiudiTelefoni" class="btn" type="button">Chiudi</button>
+    <button id="aggiungiTelefono" class="btn primario" type="button">Aggiungi telefono</button>
+  </div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
