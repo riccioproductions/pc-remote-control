@@ -6,7 +6,6 @@ import (
 	"net/netip"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 )
 
@@ -39,7 +38,8 @@ func TestPannelloProtetto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := a.Pannello("gettone")
+	const indirizzo = "127.0.0.1:50123"
+	h := a.Pannello(indirizzo, "gettone")
 	prova := func(host, percorso, origine, biscottoV string) int {
 		r := httptest.NewRequest("GET", percorso, nil)
 		r.Host = host
@@ -57,20 +57,17 @@ func TestPannelloProtetto(t *testing.T) {
 		host, percorso, origine, biscotto string
 		atteso                            int
 	}{
-		{IndirizzoPannello, "/stato", "", "", 403},
-		{IndirizzoPannello, "/stato", "", "sbagliato", 403},
-		{IndirizzoPannello, "/?t=sbagliato", "", "", 403},
-		{IndirizzoPannello, "/?t=gettone", "", "", 303},
-		{IndirizzoPannello, "/stato", "", "gettone", 200},
-		{IndirizzoPannello, "/", "", "gettone", 200},
-		{IndirizzoPannello, "/stato", "https://altro.example", "gettone", 403},
-		{"cattivo.example:47800", "/stato", "", "gettone", 403},
+		{indirizzo, "/stato", "", "", 403},
+		{indirizzo, "/stato", "", "sbagliato", 403},
+		{indirizzo, "/?t=sbagliato", "", "", 403},
+		{indirizzo, "/?t=gettone", "", "", 303},
+		{indirizzo, "/stato", "", "gettone", 200},
+		{indirizzo, "/", "", "gettone", 200},
+		{indirizzo, "/stato", "https://altro.example", "gettone", 403},
+		{"cattivo.example:50123", "/stato", "", "gettone", 403},
 	} {
 		if n := prova(c.host, c.percorso, c.origine, c.biscotto); n != c.atteso {
 			t.Errorf("%+v: ottenuto %d", c, n)
 		}
-	}
-	if strings.Contains(IndirizzoPannello, "0.0.0.0") {
-		t.Error("il pannello non deve essere raggiungibile dalla rete")
 	}
 }

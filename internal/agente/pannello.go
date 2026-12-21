@@ -19,14 +19,11 @@ import (
 	"pcremote/web"
 )
 
-const (
-	IndirizzoPannello = "127.0.0.1:47800"
-	biscotto          = "pannello"
-)
+const biscotto = "pannello"
 
 // Pannello è la pagina locale di Windows. Risponde solo a questo PC e solo a chi ha il gettone,
 // che si trova in un file leggibile dai soli amministratori.
-func (a *Agente) Pannello(gettone string) http.Handler {
+func (a *Agente) Pannello(indirizzo, gettone string) http.Handler {
 	m := http.NewServeMux()
 	m.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		n := strings.TrimPrefix(path.Clean(r.URL.Path), "/")
@@ -93,7 +90,7 @@ func (a *Agente) Pannello(gettone string) http.Handler {
 		s.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; "+
 			"img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		o := r.Header.Get("Origin")
-		if r.Host != IndirizzoPannello || (o != "" && o != "http://"+IndirizzoPannello) {
+		if r.Host != indirizzo || (o != "" && o != "http://"+indirizzo) {
 			manda(w, 403, map[string]string{"errore": "vietato"})
 			return
 		}

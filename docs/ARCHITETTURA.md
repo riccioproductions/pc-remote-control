@@ -9,7 +9,7 @@ iPhone (PWA) ──HTTPS ts.net, solo tailnet──▶ centralina (Docker, NAS) 
 |---|---|
 | `cmd/centralina`, `internal/hub` | Centralina: API telefoni, canale dei PC, pagina iniziale, Wake-on-LAN |
 | `internal/rete` | Tailscale incorporato (`tsnet`): accesso, certificato HTTPS, nome dei dispositivi |
-| `cmd/telecomando-pc`, `internal/agente` | Servizio Windows e pannello locale (`127.0.0.1:47800`) |
+| `cmd/telecomando-pc`, `internal/agente` | Servizio Windows e pannello locale (solo `127.0.0.1`, porta libera scelta a ogni avvio) |
 | `internal/sicurezza` | Firma HMAC, anti-replay, limite di richieste |
 | `web/app`, `web/casa` | PWA; pagina di configurazione e pannello |
 

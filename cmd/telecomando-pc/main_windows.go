@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -42,7 +44,7 @@ func main() {
 		cosa = os.Args[1]
 	}
 	fn, ok := map[string]func() error{"installa": installa, "ferma": ferma, "rimuovi": rimuovi,
-		"rimuovi-vecchia": rimuoviVecchia, "avvio-rapido-no": avvioRapidoNo, "pannello": pannello, "pannello-admin": pannello}[cosa]
+		"rimuovi-vecchia": rimuoviVecchia, "avvio-rapido-no": avvioRapidoNo, "pannello": pannello, "pannello-admin": pannelloAdmin}[cosa]
 	if !ok {
 		os.Exit(2)
 	}
@@ -132,16 +134,29 @@ func lavora(ctx context.Context) error {
 		return err
 	}
 	go a.Avvia(ctx)
-	srv := &http.Server{Addr: agente.IndirizzoPannello, Handler: a.Pannello(string(gettone)),
-		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second}
-	go func() { // il pannello è un accessorio: se la porta è occupata i comandi funzionano lo stesso
+	os.Remove(filePorta())
+	go func() { // il pannello è un accessorio: se non parte, i comandi funzionano lo stesso
 		for ctx.Err() == nil {
-			log.Printf("pannello: %v", srv.ListenAndServe())
+			log.Printf("pannello: %v", servePannello(a, string(gettone)))
 			time.Sleep(time.Minute)
 		}
 	}()
 	<-ctx.Done()
 	return nil
+}
+
+// servePannello usa una porta libera qualsiasi: una fissa può essere già riservata (per esempio da WSL).
+func servePannello(a *agente.Agente, gettone string) error {
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	defer l.Close()
+	if err := os.WriteFile(filePorta(), []byte(l.Addr().String()), 0o600); err != nil {
+		return err
+	}
+	return (&http.Server{Handler: a.Pannello(l.Addr().String(), gettone),
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 20 * time.Second}).Serve(l)
 }
 
 // apriRegistro apre il log conservando solo il file precedente quando supera 1 MB.
@@ -192,6 +207,7 @@ func sospendi() error {
 // ---------- installazione ----------
 
 func fileGettone() string { return filepath.Join(cartella, "pannello.key") }
+func filePorta() string   { return filepath.Join(cartella, "pannello.porta") }
 
 func installa() error {
 	if err := os.MkdirAll(cartella, 0o700); err != nil {
@@ -237,6 +253,7 @@ func installa() error {
 		`ForEach-Object { Set-NetAdapterPowerManagement -Name $_.Name -WakeOnMagicPacket Enabled -NoRestart -ErrorAction SilentlyContinue }; exit 0`); err != nil {
 		annota("Wake-on-LAN: " + err.Error())
 	}
+	os.Remove(filePorta())
 	return s.Start()
 }
 
@@ -306,25 +323,89 @@ func avvioRapidoNo() error {
 	return esegui("reg.exe", "add", `HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Power`, "/v", "HiberbootEnabled", "/t", "REG_DWORD", "/d", "0", "/f")
 }
 
-// pannello apre la pagina locale nel browser normale (non con i permessi di amministratore).
+// pannello apre la pagina locale nel browser dell'utente. L'indirizzo contiene un gettone leggibile solo
+// dagli amministratori: una copia autorizzata del programma lo legge e lo passa a questa.
 func pannello() error {
-	if !windows.GetCurrentProcessToken().IsElevated() { // chiede il permesso a Windows e si riapre
-		exe, err := os.Executable()
+	if windows.GetCurrentProcessToken().IsElevated() {
+		u, err := indirizzoPannello()
 		if err != nil {
 			return err
 		}
-		v, _ := windows.UTF16PtrFromString("runas")
-		e, _ := windows.UTF16PtrFromString(exe)
-		a, _ := windows.UTF16PtrFromString("pannello-admin")
-		if err := windows.ShellExecute(0, v, e, a, nil, windows.SW_HIDE); err != nil && !errors.Is(err, windows.ERROR_CANCELLED) {
-			return err
-		}
-		return nil
+		return apri("open", u, "")
 	}
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		return err
+	}
+	defer l.Close()
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	segreto := sicurezza.Casuale(32)
+	if err := apri("runas", exe, "pannello-admin "+l.Addr().String()+" "+segreto); err != nil {
+		if errors.Is(err, windows.ERROR_CANCELLED) {
+			return nil
+		}
+		return err
+	}
+	l.(*net.TCPListener).SetDeadline(time.Now().Add(40 * time.Second))
+	for {
+		c, err := l.Accept()
+		if err != nil {
+			return errors.New("La pagina non si è aperta.\nRiprova dal menu Start → PC Remote Control.")
+		}
+		c.SetDeadline(time.Now().Add(5 * time.Second))
+		b, _ := io.ReadAll(io.LimitReader(c, 1024))
+		c.Close()
+		s, u, _ := strings.Cut(string(b), " ")
+		if !sicurezza.Uguali(s, segreto) {
+			continue
+		}
+		if u == "" { // la copia autorizzata ha già mostrato l'errore
+			return nil
+		}
+		return apri("open", u, "")
+	}
+}
+
+func pannelloAdmin() error {
+	if len(os.Args) != 4 || !strings.HasPrefix(os.Args[2], "127.0.0.1:") {
+		return errors.New("richiesta non valida")
+	}
+	u, err := indirizzoPannello()
+	c, errC := net.DialTimeout("tcp4", os.Args[2], 5*time.Second)
+	if errC != nil {
+		return errors.Join(err, errC)
+	}
+	defer c.Close()
+	if _, errC = io.WriteString(c, os.Args[3]+" "+u); err == nil {
+		err = errC
+	}
+	return err
+}
+
+// indirizzoPannello aspetta che il servizio, magari appena avviato, sia pronto.
+func indirizzoPannello() (string, error) {
 	g, err := os.ReadFile(fileGettone())
 	if err != nil {
-		return errors.New("Il programma non è installato correttamente.\nEsegui di nuovo l'installer.")
+		return "", errors.New("Il programma non è installato correttamente.\nEsegui di nuovo l'installer.")
 	}
-	c := exec.Command(filepath.Join(os.Getenv("SystemRoot"), "explorer.exe"), "http://"+agente.IndirizzoPannello+"/?t="+string(g))
-	return c.Start()
+	for fine := time.Now().Add(20 * time.Second); time.Now().Before(fine); {
+		if i, err := os.ReadFile(filePorta()); err == nil {
+			if c, err := net.DialTimeout("tcp4", string(i), time.Second); err == nil {
+				c.Close()
+				return "http://" + string(i) + "/?t=" + string(g), nil
+			}
+		}
+		time.Sleep(300 * time.Millisecond)
+	}
+	return "", errors.New("Il programma non risponde.\nRiavvia il PC e riprova.")
+}
+
+func apri(verbo, cosa, argomenti string) error {
+	v, _ := windows.UTF16PtrFromString(verbo)
+	c, _ := windows.UTF16PtrFromString(cosa)
+	a, _ := windows.UTF16PtrFromString(argomenti)
+	return windows.ShellExecute(0, v, c, a, nil, windows.SW_SHOWNORMAL)
 }
