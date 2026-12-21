@@ -1,5 +1,5 @@
 # Centralina di PC Remote Control. Non c'è nulla da modificare: si configura dalla pagina web
-# http://INDIRIZZO-DEL-NAS:8787
+# http://INDIRIZZO-DEL-SERVER:8787
 services:
   centralina:
     image: ghcr.io/riccioproductions/pc-remote-control:latest

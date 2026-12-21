@@ -1,8 +1,8 @@
 # Architettura
 
 ```
-iPhone (PWA) ──HTTPS ts.net, solo tailnet──▶ centralina (Docker, NAS) ◀──TLS 8788, LAN── servizio Windows
-                                               └── Magic Packet UDP ──▶ PC spenti
+Smartphone (PWA) ──HTTPS ts.net, solo tailnet──▶ centralina (Docker, server) ◀──TLS 8788, LAN── servizio Windows
+                                                   └── Magic Packet UDP ──▶ PC spenti
 ```
 
 | Percorso | Ruolo |
@@ -13,7 +13,7 @@ iPhone (PWA) ──HTTPS ts.net, solo tailnet──▶ centralina (Docker, NAS) 
 | `internal/sicurezza` | Firma HMAC, anti-replay, limite di richieste |
 | `web/app`, `web/casa` | PWA; pagina di configurazione e pannello |
 
-## Porte del NAS (solo rete di casa)
+## Porte del server (solo rete di casa)
 - `8787/tcp`: configurazione iniziale, HTTP. Si chiude dopo il primo telefono.
 - `8788/tcp`: PC, TLS 1.3. `8788/udp`: ricerca automatica.
 
@@ -27,12 +27,12 @@ L'app per i telefoni non è esposta sulla LAN: esiste solo dentro Tailscale. Sui
 - Il PC esegue un comando solo se la centralina conferma che è ancora valido.
 - Le chiavi sono in `/dati/centralina.json` (volume Docker) e in `C:\ProgramData\TelecomandoPC` (solo SYSTEM e Administrators). Mai nel repository.
 
-- Le porte del NAS accettano solo IPv4 e solo indirizzi di casa o Tailscale. Al massimo 20 abbinamenti di PC ogni 10 minuti, compresi quelli falliti: il codice di 6 cifre non si può indovinare a tentativi.
+- Le porte del server accettano solo IPv4 e solo indirizzi di casa o Tailscale. Al massimo 20 abbinamenti di PC ogni 10 minuti, compresi quelli falliti: il codice di 6 cifre non si può indovinare a tentativi.
 - Su Windows il gettone del pannello cambia a ogni avvio e la cartella dei dati nasce già riservata agli amministratori.
 
 Limiti noti:
 - La pagina iniziale usa HTTP: va aperta da una rete di casa fidata, solo durante la configurazione. Appartiene al primo browser che la apre.
-- Chi controlla il NAS controlla i comandi dei PC. Un PC abbinato può invitare telefoni.
+- Chi controlla il server controlla i comandi dei PC. Un PC abbinato può invitare telefoni.
 - Il nome `telecomando.<tailnet>.ts.net` compare nei registri pubblici dei certificati.
 
 ## Dipendenze
