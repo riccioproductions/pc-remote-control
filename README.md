@@ -18,8 +18,6 @@
 
 </div>
 
-> **In English:** self-hosted remote for Windows PCs. A Go container on your server, a small Windows service and a web app on your smartphone let you wake, shut down, restart and suspend your computers from anywhere over Tailscale, with no open router ports. The interface is in Italian.
-
 ## Funzionalità
 
 - Accensione con Wake-on-LAN, spegnimento, riavvio e sospensione
