@@ -15,6 +15,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/svc"
@@ -28,9 +29,17 @@ import (
 const servizio = "TelecomandoPC"
 
 var (
-	cartella = filepath.Join(os.Getenv("ProgramData"), "TelecomandoPC")
-	sistema  = filepath.Join(os.Getenv("SystemRoot"), "System32")
+	// Percorsi chiesti a Windows, non alle variabili d'ambiente: quelle le può cambiare qualsiasi programma.
+	cartella = filepath.Join(certo(windows.KnownFolderPath(windows.FOLDERID_ProgramData, 0)), "TelecomandoPC")
+	sistema  = certo(windows.GetSystemDirectory())
 )
+
+func certo(s string, err error) string {
+	if err != nil {
+		panic(err)
+	}
+	return s
+}
 
 func main() {
 	if ok, _ := svc.IsWindowsService(); ok {
@@ -129,15 +138,15 @@ func lavora(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	gettone, err := os.ReadFile(fileGettone())
-	if err != nil {
+	os.Remove(filePorta())
+	gettone := sicurezza.Casuale(32) // nuovo a ogni avvio
+	if err := os.WriteFile(fileGettone(), []byte(gettone), 0o600); err != nil {
 		return err
 	}
 	go a.Avvia(ctx)
-	os.Remove(filePorta())
 	go func() { // il pannello è un accessorio: se non parte, i comandi funzionano lo stesso
 		for ctx.Err() == nil {
-			log.Printf("pannello: %v", servePannello(a, string(gettone)))
+			log.Printf("pannello: %v", servePannello(a, gettone))
 			time.Sleep(time.Minute)
 		}
 	}()
@@ -209,19 +218,38 @@ func sospendi() error {
 func fileGettone() string { return filepath.Join(cartella, "pannello.key") }
 func filePorta() string   { return filepath.Join(cartella, "pannello.porta") }
 
-func installa() error {
-	if err := os.MkdirAll(cartella, 0o700); err != nil {
+// preparaCartella riserva la cartella dei dati a SYSTEM e Administrators. Alla prima installazione la crea
+// da zero già protetta: un altro utente del PC potrebbe averla preparata prima con file suoi.
+func preparaCartella(nuova bool) error {
+	sd, err := windows.SecurityDescriptorFromString("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)")
+	if err != nil {
 		return err
 	}
-	// Solo SYSTEM e Administrators (indicati per SID, valido in ogni lingua di Windows).
-	if err := esegui("icacls.exe", cartella, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F"); err != nil {
-		return err
-	}
-	if _, err := os.Stat(fileGettone()); err != nil {
-		if err := os.WriteFile(fileGettone(), []byte(sicurezza.Casuale(32)), 0o600); err != nil {
+	if nuova {
+		if err := os.RemoveAll(cartella); err != nil {
 			return err
 		}
+		c, err := windows.UTF16PtrFromString(cartella)
+		if err != nil {
+			return err
+		}
+		sa := &windows.SecurityAttributes{SecurityDescriptor: sd}
+		sa.Length = uint32(unsafe.Sizeof(*sa))
+		return windows.CreateDirectory(c, sa)
 	}
+	padrone, _, err := sd.Owner()
+	if err != nil {
+		return err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		return err
+	}
+	return windows.SetNamedSecurityInfo(cartella, windows.SE_FILE_OBJECT, windows.OWNER_SECURITY_INFORMATION|
+		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, padrone, nil, dacl, nil)
+}
+
+func installa() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
@@ -232,6 +260,12 @@ func installa() error {
 	}
 	defer m.Disconnect()
 	s, err := m.OpenService(servizio)
+	if e := preparaCartella(err != nil); e != nil {
+		if s != nil {
+			s.Close()
+		}
+		return e
+	}
 	if err != nil {
 		s, err = m.CreateService(servizio, exe, mgr.Config{DisplayName: "PC Remote Control", StartType: mgr.StartAutomatic,
 			Description: "Riceve dalla centralina di casa i comandi Spegni, Riavvia e Sospendi."})
@@ -387,20 +421,18 @@ func pannelloAdmin() error {
 
 // indirizzoPannello aspetta che il servizio, magari appena avviato, sia pronto.
 func indirizzoPannello() (string, error) {
-	g, err := os.ReadFile(fileGettone())
-	if err != nil {
-		return "", errors.New("Il programma non è installato correttamente.\nEsegui di nuovo l'installer.")
-	}
 	for fine := time.Now().Add(20 * time.Second); time.Now().Before(fine); {
 		if i, err := os.ReadFile(filePorta()); err == nil {
 			if c, err := net.DialTimeout("tcp4", string(i), time.Second); err == nil {
 				c.Close()
-				return "http://" + string(i) + "/?t=" + string(g), nil
+				if g, err := os.ReadFile(fileGettone()); err == nil {
+					return "http://" + string(i) + "/?t=" + string(g), nil
+				}
 			}
 		}
 		time.Sleep(300 * time.Millisecond)
 	}
-	return "", errors.New("Il programma non risponde.\nRiavvia il PC e riprova.")
+	return "", errors.New("Il programma non risponde.\nRiavvia il PC; se non basta, esegui di nuovo l'installer.")
 }
 
 func apri(verbo, cosa, argomenti string) error {

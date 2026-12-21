@@ -36,13 +36,13 @@ func (h *Hub) Pagina() http.Handler {
 	m.HandleFunc("POST /setup/attese/{id}/{scelta}", h.solaPagina(func(w http.ResponseWriter, r *http.Request) {
 		h.decidi(w, r.PathValue("id"), r.PathValue("scelta") == "approva")
 	}))
-	return protetto(h.limPagina, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return protetto(h.limPagina, soloCasa(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !hostLocale(r.Host) || !stessaOrigine(r) {
 			errore(w, http.StatusForbidden, "origine_non_valida")
 			return
 		}
 		m.ServeHTTP(w, r)
-	}))
+	})))
 }
 
 // hostLocale blocca il "DNS rebinding": un sito esterno non può spacciarsi per la centralina.
@@ -71,7 +71,10 @@ func (h *Hub) solaPagina(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		chiusa := false
 		h.dati.Leggi(func(d *Dati) { chiusa = d.Configurata })
-		if chiusa && !h.Riapri {
+		h.mu.Lock()
+		chiusa = chiusa && !h.Riapri
+		h.mu.Unlock()
+		if chiusa {
 			errore(w, http.StatusGone, "gia_configurata")
 			return
 		}

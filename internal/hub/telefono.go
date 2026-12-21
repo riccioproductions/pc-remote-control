@@ -163,7 +163,7 @@ func (h *Hub) azione(w http.ResponseWriter, r *http.Request, tel string, b []byt
 		errore(w, http.StatusNotFound, "non_trovato")
 		return
 	}
-	log.Printf("telefono %s (%s): %s su %q -> %v", tel, h.rete.Chi(r.Context(), r.RemoteAddr), az, pc.Nome, esito(err))
+	log.Printf("telefono %s (%q): %s su %q -> %v", tel, h.rete.Chi(r.Context(), r.RemoteAddr), az, pc.Nome, esito(err))
 	switch {
 	case err == nil:
 		rispondi(w, http.StatusAccepted, oggetto{})
@@ -206,6 +206,6 @@ func (h *Hub) revoca(w http.ResponseWriter, r *http.Request, tel string, _ []byt
 		errore(w, http.StatusNotFound, "telefono_sconosciuto")
 		return
 	}
-	log.Printf("telefono %s revocato da %s", id, tel)
+	log.Printf("telefono %q revocato da %s", id, tel)
 	rispondi(w, 200, oggetto{})
 }

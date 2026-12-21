@@ -238,8 +238,11 @@ func (a *Agente) prova(ctx context.Context, ind string) (string, error) {
 		return "", err
 	}
 	a.imposta("conferma", p.CodiceConferma(impronta, nonce, ini.Nonce))
-	errori := 0
+	errori, scade := 0, time.Now().Add(10*time.Minute) // un codice non resta valido all'infinito
 	for ctx.Err() == nil {
+		if time.Now().After(scade) {
+			return p.Rifiutato, nil
+		}
 		var e p.Esito
 		r, _ = richiesta(ind, "/pc/esito", riv)
 		if _, err := invia(ctx, c, r, &e); err != nil {
@@ -281,7 +284,7 @@ func (a *Agente) lavora(ctx context.Context) {
 			return
 		case errors.Is(err, errRevocato):
 			a.imposta("revocato", "")
-			a.dormi(ctx, time.Minute)
+			a.dormi(ctx, 10*time.Minute) // più a lungo del blocco per troppi errori: altrimenti impedirebbe di ricollegarsi
 			if a.leggi().Chiave == "" {
 				return
 			}

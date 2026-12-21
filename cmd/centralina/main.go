@@ -69,8 +69,8 @@ func avvia(dir, nome, prova string) error {
 	fine := make(chan error, 4)
 	pagina, pc := server(p.PortaPagina, h.Pagina()), server(p.PortaPC, h.PerPC())
 	pc.TLSConfig = h.TLS()
-	go func() { fine <- pagina.ListenAndServe() }()
-	go func() { fine <- pc.ListenAndServeTLS("", "") }()
+	go func() { fine <- ascolta(pagina) }()
+	go func() { fine <- ascolta(pc) }()
 	go func() { fine <- rispondiRicerche() }()
 	go h.Sorveglia(ctx)
 	go func() {
@@ -90,6 +90,18 @@ func avvia(dir, nome, prova string) error {
 	case err := <-fine:
 		return err
 	}
+}
+
+// ascolta usa solo IPv4, che nelle reti di casa non è raggiungibile da Internet.
+func ascolta(s *http.Server) error {
+	l, err := net.Listen("tcp4", s.Addr)
+	if err != nil {
+		return err
+	}
+	if s.TLSConfig != nil {
+		return s.ServeTLS(l, "", "")
+	}
+	return s.Serve(l)
 }
 
 // rispondiRicerche permette all'installer Windows di trovare la centralina senza scrivere IP.

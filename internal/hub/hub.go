@@ -20,6 +20,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -37,6 +38,7 @@ const (
 	durataInvito = 10 * time.Minute
 	tolleranza   = 6 * time.Second // dopo l'ultimo contatto, il PC è considerato scollegato
 	maxCorpo     = 4096
+	maxAttese    = 20 // abbinamenti di PC iniziati negli ultimi 10 minuti
 )
 
 type PC struct {
@@ -91,7 +93,7 @@ type attesa struct {
 }
 
 type Hub struct {
-	Riapri  bool // riapre la pagina di configurazione (telefono perso)
+	Riapri  bool // riapre la pagina di configurazione (telefono perso), fino al prossimo abbinamento
 	Sveglia func(mac, ip []string) error
 	Sonda   func(ip string, mac []string) bool
 
@@ -230,6 +232,21 @@ func decodifica(w http.ResponseWriter, b []byte, v any) bool {
 	return true
 }
 
+var reteTailscale = netip.MustParsePrefix("100.64.0.0/10")
+
+// soloCasa rifiuta chi arriva da Internet, anche se il router o l'IPv6 lasciano passare la connessione.
+func soloCasa(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		a, err := netip.ParseAddr(indirizzo(r))
+		a = a.Unmap()
+		if err != nil || !(a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast() || reteTailscale.Contains(a)) {
+			errore(w, http.StatusForbidden, "solo_rete_di_casa")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 type gestore func(w http.ResponseWriter, r *http.Request, id string, corpo []byte)
 
 // firmato accetta solo richieste firmate da un dispositivo noto. Il motivo preciso va nel log.
@@ -243,13 +260,13 @@ func (h *Hub) firmato(l *sicurezza.Limitatore, chiave func(id string) (string, b
 		ch, noto := chiave(id)
 		if !noto {
 			l.Errore(ip)
-			log.Printf("rifiutato %s su %s: dispositivo sconosciuto o revocato", ip, r.URL.Path)
+			log.Printf("rifiutato %s su %q: dispositivo sconosciuto o revocato", ip, r.URL.Path)
 			errore(w, http.StatusUnauthorized, "dispositivo_sconosciuto")
 			return
 		}
 		k, _ := hex.DecodeString(ch)
 		if err := h.verifica.Verifica(r, id, k, b); err != nil {
-			log.Printf("rifiutato %s su %s: %v", ip, r.URL.Path, err)
+			log.Printf("rifiutato %s su %q: %v", ip, r.URL.Path, err)
 			if errors.Is(err, sicurezza.ErrOrario) { // la firma è giusta: il client si corregge e riprova
 				errore(w, http.StatusUnauthorized, "orario")
 				return
@@ -372,6 +389,9 @@ func (h *Hub) abbinaTelefono(w http.ResponseWriter, r *http.Request) {
 		errore(w, http.StatusInternalServerError, "salvataggio_fallito")
 		return
 	}
-	log.Printf("telefono abbinato: %s (%s)", t.Nome, t.ID)
+	h.mu.Lock()
+	h.Riapri = false
+	h.mu.Unlock()
+	log.Printf("telefono abbinato: %q (%s)", t.Nome, t.ID)
 	rispondi(w, 200, oggetto{"id": t.ID, "chiave": t.Chiave})
 }

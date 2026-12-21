@@ -31,7 +31,7 @@ func (h *Hub) PerPC() http.Handler {
 	m.HandleFunc("POST /pc/ricevuto", h.firmato(h.limPC, h.chiavePC, h.pcRicevuto))
 	m.HandleFunc("POST /pc/invito", h.firmato(h.limPC, h.chiavePC,
 		func(w http.ResponseWriter, _ *http.Request, _ string, _ []byte) { h.invito(w) }))
-	return protetto(h.limPC, m)
+	return protetto(h.limPC, soloCasa(m))
 }
 
 func (h *Hub) scadute() { // con h.mu bloccato
@@ -56,7 +56,9 @@ func (h *Hub) pcInizio(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.scadute()
-	if len(h.attese) >= 10 {
+	// Anche i tentativi falliti occupano un posto fino alla scadenza: chi si mette in mezzo non può
+	// ripetere l'abbinamento finché il codice di 6 cifre non coincide per caso.
+	if len(h.attese) >= maxAttese {
 		errore(w, http.StatusTooManyRequests, "troppe_richieste_in_attesa")
 		return
 	}
@@ -73,7 +75,9 @@ func (h *Hub) pcRivela(w http.ResponseWriter, r *http.Request) {
 	defer h.mu.Unlock()
 	a := h.attese[in.ID]
 	if a == nil || a.noncePC != "" || !sicurezza.Uguali(p.Impegno(in.Nonce), a.impegno) {
-		delete(h.attese, in.ID)
+		if a != nil && a.noncePC == "" {
+			a.impegno = "" // bruciato: nessun nonce può più andare bene
+		}
 		errore(w, http.StatusForbidden, "abbinamento_non_valido")
 		return
 	}
@@ -206,7 +210,7 @@ func (h *Hub) aggiornaRete(id string, in p.Presenza) error {
 	mac := validi(in.MAC, func(s string) bool { m, e := net.ParseMAC(s); return e == nil && len(m) == 6 })
 	ip := validi(in.IP, func(s string) bool { a, e := netip.ParseAddr(s); return e == nil && a.Is4() && a.IsPrivate() })
 	ts := ""
-	if a, err := netip.ParseAddr(in.IPTailscale); err == nil && a.Is4() {
+	if a, err := netip.ParseAddr(in.IPTailscale); err == nil && reteTailscale.Contains(a) {
 		ts = a.String()
 	}
 	pc, ok := h.pc(id)
